@@ -1,0 +1,7 @@
+logs/
+downloads/
+reports/
+cowrie-etc/userdb.txt
+leaked-key/
+*.key
+*.pem

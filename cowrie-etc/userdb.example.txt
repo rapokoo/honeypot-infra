@@ -1,0 +1,1 @@
+# Local Cowrie user database template. Do not store credentials here.

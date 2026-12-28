@@ -1,0 +1,17 @@
+{
+  "seed": 20261226,
+  "generator": "scripts/generate_synthetic_exp1.py",
+  "warning": "SYNTHETIC DATA ONLY. Not real internet traffic. IPs use RFC 5737 documentation ranges.",
+  "window_start_utc": "2026-12-20T00:00:00Z",
+  "window_end_utc": "2026-12-23T00:00:00Z",
+  "counts": {
+    "cowrie_records": 940,
+    "dockerapi_records": 71,
+    "webadmin_records": 121
+  },
+  "unique_src_ips": {
+    "cowrie": 24,
+    "dockerapi": 12,
+    "webadmin": 18
+  }
+}

@@ -1,0 +1,79 @@
+# SSH-ловушка держится на порту 2222, а не 22: реальный sshd хостинга
+# не трогаем вообще (его порт менять не нужно). По сценарию работы это
+# изображает отдельный внутренний SSH-сервис (например, для CI/CD-деплоя),
+# доступ к которому атакующий получил через УТЕКШИЙ приватный ключ,
+# а не через перебор пароля на публичном порту 22. Поэтому список
+# логинов/паролей в userdb.txt сведён к минимуму: сценарий строится
+# на предъявлении валидного ключа, а не на брутфорсе.
+
+services:
+
+  # --- SSH-ловушка: "внутренний" сервис, ключ от которого утёк ---
+  cowrie:
+    image: cowrie/cowrie:latest
+    container_name: honeypot-cowrie
+    restart: unless-stopped
+    ports:
+      - "2222:2222"
+    volumes:
+      - ./logs/cowrie:/cowrie/cowrie-git/var/log/cowrie
+      - ./downloads:/cowrie/cowrie-git/var/lib/cowrie/downloads
+      - ./cowrie-etc/userdb.txt:/cowrie/cowrie-git/etc/userdb.txt:ro
+      - ./cowrie-etc/cowrie.cfg:/cowrie/cowrie-git/etc/cowrie.cfg:ro
+    cap_drop: ["ALL"]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 256m
+    networks:
+      - honeynet
+
+  # --- Поддельный открытый Docker API (порт 2375) ---
+  fake-docker-api:
+    build: ./fake-docker-api
+    container_name: honeypot-fake-docker-api
+    restart: unless-stopped
+    ports:
+      - "2375:2375"
+    volumes:
+      - ./logs/dockerapi:/logs
+    read_only: true
+    cap_drop: ["ALL"]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 128m
+    networks:
+      - honeynet
+
+  # --- Поддельная веб-админка (порт 8080) ---
+  fake-web-admin:
+    build: ./fake-web-admin
+    container_name: honeypot-fake-web-admin
+    restart: unless-stopped
+    ports:
+      - "8080:8080"
+    volumes:
+      - ./logs/webadmin:/logs
+    read_only: true
+    cap_drop: ["ALL"]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 128m
+    networks:
+      - honeynet
+
+  # --- Анализатор логов (запускается вручную) ---
+  analyzer:
+    build: ./analyzer
+    container_name: honeypot-analyzer
+    restart: "no"
+    volumes:
+      - ./logs:/data/logs:ro
+      - ./reports:/data/reports
+    networks:
+      - honeynet
+    profiles: ["analysis"]   # запуск: docker compose --profile analysis run --rm analyzer
+
+networks:
+  honeynet:
+    driver: bridge
+    internal: false   # для доступа в интернет приманкам; исходящий трафик режем iptables (см. scripts/isolate.sh)
+    ipam:
+      config:
+        - subnet: 172.20.0.0/16   # фиксированная подсеть — её же использует scripts/isolate.sh
